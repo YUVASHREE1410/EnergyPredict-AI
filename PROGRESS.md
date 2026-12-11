@@ -41,5 +41,16 @@
 
 - `.gitignore` excludes `.venv`, Node dependencies/build output, environment files, the downloaded raw data/archive, processed CSVs, model binaries, and generated report CSVs. The small JSON evaluation report remains included.
 - No obvious credentials were found in the prior source/documentation scan. This is not a substitute for a complete secret scan before publication.
-- The workspace is not currently a Git repository and has no `LICENSE`. Review UCI dataset redistribution terms and choose/add an appropriate code license before publishing.
-- No GitHub push or server lifecycle action was performed in this follow-up.
+- The local Git repository is initialized on `main`; the prior initial commit is `8d2058e` and was pushed to the configured GitHub origin.
+- No code `LICENSE` has been added; MIT remains only a recommendation pending approval.
+- No GitHub push or server lifecycle action was performed in the prior leakage-audit follow-up.
+
+## Cloud deployment preparation
+
+- Added Render/Vercel configuration, a production-only pinned requirements file, configurable artifact paths, exact-origin CORS configuration, and a production VITE API URL guard. Localhost is retained only for Vite development.
+- Deployment bundle contains the selected model (1.17 MB), derived hourly series (1.06 MB), and evaluation JSON; raw archive/minute dataset is excluded. Artifact copies were SHA-256 verified against their local originals.
+- Verified the official UCI dataset page lists CC BY 4.0; deployment attribution records the source, license, and causal-imputation/hourly-aggregation modifications.
+- Automated tests: 11 passed, 0 failed. All eight data/calculation API routes plus health returned successfully through TestClient using the exact Render artifact directory. CORS preflight allowed the configured Vercel origin and rejected an unapproved origin.
+- Render and Vercel configuration syntax/settings passed local parsing checks. Production Vite builds reject missing and localhost API URLs; a configured HTTPS Render URL builds successfully. The built bundle uses that API URL and contains no localhost API base.
+- Local Windows process RSS after model load and a forecast was approximately 166 MiB. Render free tier is 512 MB RAM / 0.1 CPU; deployed Linux usage remains unmeasured. Free tier is suitable to try for a low-traffic demo, with cold-start and resource-monitoring caveats.
+- No deployment, commit, or push was performed. Configure the Render service and Vercel project/environment settings after reviewing the deployment steps in `README.md`.

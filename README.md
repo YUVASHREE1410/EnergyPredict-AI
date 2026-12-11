@@ -29,6 +29,9 @@ An end-to-end electricity consumption forecasting and optimization project using
 - `models/`: fitted candidate models and selected model artifacts.
 - `reports/evaluation.json`: actual validation/test metrics, split boundaries, and training metadata.
 - `frontend/`: responsive React dashboard, Recharts visualizations, and API client.
+- `deployment/artifacts/`: minimal hosted-inference bundle (selected model, hourly series, and evaluation JSON); no raw dataset.
+- `render.yaml`: Render web service definition.
+- `frontend/vercel.json`: Vercel Vite build/output settings.
 
 ## Installation and setup (Windows PowerShell)
 
@@ -42,7 +45,7 @@ npm ci
 cd ..
 ```
 
-The dataset is **not included or redistributed by this project**. Download it directly from the official UCI archive and extract it locally:
+The original raw dataset is not included. The small deployment artifact bundle contains only the derived hourly series under UCI's CC BY 4.0 terms with attribution; see [Dataset attribution](#dataset-attribution). For local preprocessing or retraining, download the source directly from the official UCI archive and extract it locally:
 
 ```powershell
 New-Item -ItemType Directory -Force data\raw | Out-Null
@@ -120,20 +123,40 @@ Bill estimates apply a user-entered flat INR/kWh rate and optional fixed charges
 
 The scheduler accepts 24 hourly prices and schedules divisible run-time across hourly slots, bounded to at most one allocated hour per appliance per slot. Dashboard defaults are illustrative assumed tariffs (₹6/kWh off-peak and ₹10/kWh from 18:00–21:59), not measured market rates. Estimated cost savings compare the optimized schedule with an assumed high-tariff reference allocation under the same load limit; this is not a measured household schedule or guaranteed bill reduction. Scheduling the same appliance run-time does not save energy; the API explicitly reports zero kWh savings and separately estimates cost savings under the supplied tariffs.
 
+## Cloud deployment: Vercel + Render
+
+The frontend is a static Vite build on Vercel; the FastAPI service runs on Render. Deployment uses the already-trained selected XGBoost model and the derived hourly series. It does not retrain models or include the raw UCI archive/minute file.
+
+### Deploy the backend to Render
+
+1. Create a Render Web Service from this repository and use the repository root. `render.yaml` defines Python 3.12.10, the `requirements-deploy.txt` build, the Uvicorn start command bound to `0.0.0.0:$PORT`, `/api/health`, the production environment, and the runtime artifact directory.
+2. Set `CORS_ORIGINS` in the Render service environment to the exact Vercel production origin, for example `https://your-project.vercel.app`. Add a custom domain only if one is configured. Do not use `*`. Credentials are disabled; the API currently requires only GET and POST.
+3. Wait for `/api/health` to report `dataset_loaded` and `model_loaded` as true.
+
+### Deploy the frontend to Vercel
+
+1. Import the repository and set the Vercel project **Root Directory** to `frontend`.
+2. Use `npm run build` and `dist` (also declared in `frontend/vercel.json`).
+3. Set Vercel's `VITE_API_URL` environment variable for every environment you will deploy (Production, and Preview if using preview deployments) to the Render API base URL including `/api`, e.g. `https://your-service.onrender.com/api`, then redeploy. Production builds reject missing, non-HTTPS, and localhost API URLs; localhost remains only as the local-development fallback.
+4. Once Vercel assigns the production origin, add that exact origin to Render's `CORS_ORIGINS`. If the origin changes, update CORS and redeploy/restart the backend. Preview deployment origins must also be explicitly listed before those previews can call the API; do not allow all `*.vercel.app` origins.
+
+The deployed frontend preserves the six existing pages; only the API base URL is environment-configured. `requirements-deploy.txt` pins the installed runtime versions used to load the serialized model and omits the test-only HTTP client. Render's free service currently has 512 MB RAM and 0.1 CPU, sleeps after 15 minutes without traffic, may take about a minute to wake, and has an ephemeral filesystem. The model/data bundle is approximately 2.23 MB. The local Windows process used about 166 MiB RSS after loading the model and serving a forecast through `TestClient`; this is not a Render Linux benchmark. Free hosting is plausible for this demo, but monitor deploy logs and memory/health after first deploy. No paid plan is required or selected by this configuration.
+
 ## Dataset attribution
 
-Hebrail, G. and Berard, A. (2006). **Individual household electric power consumption**. UCI Machine Learning Repository. DOI: [10.24432/C58K54](https://doi.org/10.24432/C58K54). Official archive: <https://archive.ics.uci.edu/static/public/235/individual+household+electric+power+consumption.zip>.
+Hebrail, G. and Berard, A. (2006). **Individual household electric power consumption**. UCI Machine Learning Repository. DOI: [10.24432/C58K54](https://doi.org/10.24432/C58K54). Official dataset page: <https://archive.ics.uci.edu/dataset/235/individual+household+electric+power+consumption>. Official archive: <https://archive.ics.uci.edu/static/public/235/individual+household+electric+power+consumption.zip>. The UCI page lists the dataset under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Adaptation and attribution details for the deployed hourly series are in [`deployment/DATASET_ATTRIBUTION.md`](deployment/DATASET_ATTRIBUTION.md). The raw dataset is not included in the repository or deployment bundle.
 
 The public dataset covers one household in France from December 2006 to November 2010. It is not representative of all households or current electricity tariffs. This project is for demonstration and research, not a utility-grade forecast or billing instrument.
 
 ## Verified tests and known limitations
 
-Latest Python automated test run after the causal-imputation correction: **10 passed, 0 failed**. The production frontend build also passed during the earlier live verification; frontend source has not changed since. Run the tests and build locally:
+Latest Python automated test run after the deployment configuration changes: **11 passed, 0 failed**. The frontend production build passed with a valid HTTPS API base URL; builds without `VITE_API_URL` or with a localhost URL are rejected. Run tests/build locally:
 
 ```powershell
 $env:PYTHONPATH = (Join-Path (Get-Location) 'src')
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 cd frontend
+$env:VITE_API_URL = "https://your-service.onrender.com/api"
 npm run build
 ```
 
@@ -141,4 +164,4 @@ The model is trained on one historical household; holidays, weather, occupancy, 
 
 ## License
 
-No code license has been applied yet. **MIT is recommended** for a straightforward permissive portfolio license, pending the project owner's approval. The UCI dataset has separate terms and is not included in this repository; consult the UCI dataset page before any redistribution.
+No code license has been applied yet. **MIT is recommended** for a straightforward permissive portfolio license, pending the project owner's approval. The UCI data has its separate CC BY 4.0 license and is attributed above; only the derived hourly series is bundled for deployment, not the original raw archive.

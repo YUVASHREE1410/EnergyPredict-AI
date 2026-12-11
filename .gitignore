@@ -21,3 +21,10 @@ data/processed/
 models/
 reports/*.csv
 reports/*.png
+!deployment/artifacts/data/
+!deployment/artifacts/data/processed/
+!deployment/artifacts/data/processed/hourly_consumption.csv
+!deployment/artifacts/models/
+!deployment/artifacts/models/selected_model.joblib
+!deployment/artifacts/reports/
+!deployment/artifacts/reports/evaluation.json

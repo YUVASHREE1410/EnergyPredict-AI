@@ -1,9 +1,12 @@
 from pathlib import Path
+import os
 import tempfile
 import numpy as np
 import pandas as pd
 import unittest
+from unittest.mock import patch
 
+from energypredict.config import get_cors_origins
 from energypredict.data import build_hourly_dataset, feature_frame, recursive_features
 from energypredict.math_analysis import analyze
 from energypredict.models import GradientDescentRegressor
@@ -11,6 +14,17 @@ from energypredict.optimization import schedule_appliances
 
 
 class CoreTests(unittest.TestCase):
+    def test_cors_is_explicit_in_production_and_local_only_in_development(self):
+        with patch.dict(os.environ, {"APP_ENV": "production"}, clear=True):
+            self.assertEqual(get_cors_origins(), [])
+
+        with patch.dict(os.environ, {"CORS_ORIGINS": "https://dashboard.example, https://dashboard.example/"}):
+            self.assertEqual(get_cors_origins(), ["https://dashboard.example"])
+
+        with patch.dict(os.environ, {"CORS_ORIGINS": "*"}):
+            with self.assertRaises(ValueError):
+                get_cors_origins()
+
     def test_minute_imputation_uses_previous_observation_only(self):
         with tempfile.TemporaryDirectory() as directory:
             raw_path = Path(directory) / "minute_power.txt"

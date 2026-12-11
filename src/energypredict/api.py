@@ -12,7 +12,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from energypredict.config import FEATURES, METRICS_PATH, MODEL_PATH
+from energypredict.config import FEATURES, METRICS_PATH, MODEL_PATH, get_cors_origins
 from energypredict.data import load_hourly_dataset, recursive_features
 from energypredict.math_analysis import analyze
 from energypredict.optimization import schedule_appliances
@@ -43,10 +43,10 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=get_cors_origins(),
     allow_credentials=False,
     allow_methods=["GET", "POST"],
-    allow_headers=["*"],
+    allow_headers=["Content-Type"],
 )
 
 
